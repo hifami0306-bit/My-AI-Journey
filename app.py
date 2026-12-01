@@ -9,7 +9,9 @@ with st.sidebar:
     if st.button("Clear Chat",icon=":material/delete:",use_container_width=True):
         st.session_state.messages = []
         st.rerun()
-st.image("talha.jpg.jpeg", width=150)
+import os
+image_path = os.path.join(os.path.dirname(__file__), "talha.jpg")
+st.image(image_path,width=150)
 st.title(" My First AI Chatbot")
 st.write("This is my first AI Project ha . Aap yahan kuch bhi pooch sakte hain!")
 API_KEY = st.secrets ["API_KEY"]
@@ -50,3 +52,8 @@ if prompt := st.chat_input("apna sawal likhein..."):
                     st.error(f"saare models busy hain. thodi der baad try karein. Error:{last_error}")
             except Exception as e :
                 st.error(f"error aya: {e}")  
+                
+
+            
+
+
