@@ -11,7 +11,6 @@ with st.sidebar:
         st.rerun()
 import os
 image_path = os.path.join(os.path.dirname(__file__), "talha.jpg")
-st.image(image_path,width=150)
 st.title(" My First AI Chatbot")
 st.write("This is my first AI Project ha . Aap yahan kuch bhi pooch sakte hain!")
 API_KEY = st.secrets ["API_KEY"]
