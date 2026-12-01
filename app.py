@@ -1,6 +1,14 @@
 import  streamlit as st # type: ignore
 from google import genai
 st.set_page_config(page_title="my Ai bot", page_icon="talha.jpg.jpeg")
+with st.sidebar:
+    st.image("talha.jpg", width=150)
+    st.title("Muhammad Talha")
+    st.write("Welcome to my  first AI Integration project.I am learning Python and AI")
+    st.write("---")
+    if st.button("Clear Chat",icon=":material/delete:",use_container_width=True):
+        st.session_state.messages = []
+        st.rerun()
 st.image("talha.jpg.jpeg", width=150)
 st.title(" My First AI Chatbot")
 st.write("This is my first AI Project ha . Aap yahan kuch bhi pooch sakte hain!")
@@ -36,14 +44,9 @@ if prompt := st.chat_input("apna sawal likhein..."):
                         last_error = e
                         continue
                 if response:
-                    st.markdown(response.text)
+                    st.markdown(f"'''text\n{response.text}\n'''")
                     st.session_state.messages.append({"role": "assistant", "content": response.text})
                 else:
                     st.error(f"saare models busy hain. thodi der baad try karein. Error:{last_error}")
             except Exception as e :
                 st.error(f"error aya: {e}")  
-                
-
-            
-
-
