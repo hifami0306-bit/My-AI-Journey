@@ -35,7 +35,7 @@ with st.sidebar:
     st.title("Muhammad Talha")
     st.write("Welcome to my First AI Integration project.I am learning Python and AI!")
     st.write("---")
-    if st.button("clear chat",icon=":material/delete:", use_container_with=True):
+    if st.button("clear chat", use_container_with=True):
         clear_messages()
         st.rerun()
 API_KEY = st.secrets["API_KEY"]
