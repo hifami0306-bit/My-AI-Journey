@@ -2,6 +2,7 @@ import streamlit as st
 from google import genai
 import speech_recognition as sr
 import sqlite3
+
 def init_db():
     conn = sqlite3.connect('chat_history.db')
     c = conn.cursor()
@@ -20,15 +21,16 @@ def load_message():
     c.execute("SELECT role, content FROM messsages")
     rows = c.fetchall()
     conn.close()
-    return [{"role": r," content": c} for r, c in rows]
+    return [{"role": r,"content": c} for r, c in rows]
 def clear_messages():
     conn =sqlite3.connect('chat_history.db')
     c =conn.cursor()
     c.execute("DELETE FROM messages")
-    conn.autocommitconn.close()
+    conn.commit()
+    conn.close()
 init_db()
 st.set_page_config(page_title="My AI Bot", page_icon="talha.jpg",layout="centered")
-with st.siderbar:
+with st.sidebar:
     st.image("talha.jpg", width=150)
     st.title("Muhammad Talha")
     st.write("Welcome to my First AI Integration project.I am learning Python and AI!")
@@ -36,7 +38,7 @@ with st.siderbar:
     if st.button("clear chat",icon=":material/delete:", use_container_with=True):
         clear_messages()
         st.rerun()
-API_KEY = st.secrets["API_key"]
+API_KEY = st.secrets["API_KEY"]
 st.title("My first AI Chatbot")
 st.write("yeah mera pehla AI project hai.Aap yahan type karke ya bol kar swal pooch sakte hain!")
 messages = load_message()
