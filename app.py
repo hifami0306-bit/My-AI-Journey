@@ -38,7 +38,7 @@ with st.siderbar:
     if st.button("clear chat",icon=":material/delete:", use_container_with=True):
         clear_messages()
         st.rerun()
-API-KEY = st.secrets["API_key"]
+API_KEY = st.secrets["API_key"]
 st.title("My first AI Chatbot")
 st.write("yeah mera pehla AI project hai.Aap yahan type karke ya bol kar swal pooch sakte hain!")
 messages = load_message()
