@@ -2,8 +2,6 @@ import streamlit as st
 from google import genai
 import speech_recognition as sr
 import sqlite3
-
-from chatbot import API_KEY
 def init_db():
     conn = sqlite3.connect('chat_history.db')
     c = conn.cursor()
