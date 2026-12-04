@@ -1,3 +1,5 @@
 streamlit
 google_genai
-SpectionRecognition
+SpeechRecognition
+pyaudio
+
