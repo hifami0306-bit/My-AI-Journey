@@ -1,35 +1,41 @@
+import os
+
 import streamlit as st
 from google import genai
 import speech_recognition as sr
 import sqlite3
-
 def init_db():
-    conn = sqlite3.connect('chat_history.db')
+    db_path = os.path.join(os.path.dirname(__file__), 'chat_history.db')
+    conn = sqlite3.connect(db_path)
     c = conn.cursor()
-    c.execute(''' CREATE TABLE IF NOT EXISTS messages (role TEXT,content TEXT)''')
+    c.execute('''CREATE TABLE IF NOT EXISTS messages (role TEXT, content TEXT)''')
     conn.commit()
     conn.close()
-def save_message(role,content):
-    conn = sqlite3.connect('chat_history.db')
+
+def save_message(role, content):
+    db_path = os.path.join(os.path.dirname(__file__), 'chat_history.db')
+    conn = sqlite3.connect(db_path)
     c = conn.cursor()
-    c.execute("INSERT INTO  messages VALUES (??)",(role,content))
+    c.execute("INSERT INTO messages VALUES (?, ?)", (role, content))
     conn.commit()
     conn.close()
-def load_message():
-    conn =sqlite3.connect('chat_history.db')
-    c= conn.cursor()
-    c.execute("SELECT role, content FROM messsages")
+def load_messages(): 
+    db_path = os.path.join(os.path.dirname(__file__), 'chat_history.db')
+    conn = sqlite3.connect(db_path)
+    c = conn.cursor()
+    c.execute("SELECT role, content FROM messages")
     rows = c.fetchall()
     conn.close()
-    return [{"role": r,"content": c} for r, c in rows]
+    return [{"role": r, "content": c} for r, c in rows]
+
 def clear_messages():
-    conn =sqlite3.connect('chat_history.db')
-    c =conn.cursor()
+    db_path = os.path.join(os.path.dirname(__file__), 'chat_history.db')
+    conn = sqlite3.connect(db_path)
+    c = conn.cursor()
     c.execute("DELETE FROM messages")
     conn.commit()
     conn.close()
 init_db()
-st.set_page_config(page_title="My AI Bot", page_icon="talha.jpg",layout="centered")
 with st.sidebar:
     st.image("talha.jpg", width=150)
     st.title("Muhammad Talha")
@@ -41,7 +47,7 @@ with st.sidebar:
 API_KEY = st.secrets["API_KEY"]
 st.title("My first AI Chatbot")
 st.write("yeah mera pehla AI project hai.Aap yahan type karke ya bol kar swal pooch sakte hain!")
-messages = load_message()
+messages = load_messages()
 for message in messages :
     with st.chat_message(message ["role"]):
         st.markdown(message["content"])
@@ -80,7 +86,7 @@ if prompt:
                     ]
                     response = None
                     last_error = None
-                    history = load_message()
+                    history = load_messages()
                     gemini_history = []
                     for msg in history:
                         role = "user" if msg["role"] == "user" else "model"
