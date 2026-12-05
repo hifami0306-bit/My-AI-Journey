@@ -51,7 +51,7 @@ messages = load_messages()
 for message in messages :
     with st.chat_message(message ["role"]):
         st.markdown(message["content"])
-st.write ("**Ya phir bol kar sqwal poochhein:**")
+st.write ("**Ya par bol kar swal pooch hein:**")
 audio_value =st.audio_input("Record karein...")
 prompt = None
 if audio_value:
