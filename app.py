@@ -93,7 +93,7 @@ if prompt:
                         gemini_history.append({"role": role, "parts": [{"text": msg ["content"]}]})
                     for model_name in models_to_try:
                         try:
-                            response = client.modls.generate_content(
+                            response = client.models.generate_content(
                                 model=model_name,
                                 contents=gemini_history
                             )
