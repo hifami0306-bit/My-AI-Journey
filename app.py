@@ -59,14 +59,16 @@ if audio_value:
     with sr.AudioFile(audio_value) as source:
         audio_data =r.record(source)
         try:
-            st.info("awaaz ko text mein badla ja raha hai..")
+            st.info("awaaz ko text mein badla ja raha hai...")
             text =r.recognize_google(audio_data,language='ur-pk')
-            st.success(f"aap ne kaha : {text}")
+            st.success(f"Aap ne kaha : {text}")
             prompt = text
         except sr.UnknowValueError:
-            st.error("Awaaz samajh nahi aayi, dobara koshish karein.")
-        except sr.RequestError:
-            st.error("Internet connection check karein.")
+            st.error("Awaaz samajh nahi aayi, baraye meharbani clear bol kar dobara  koshish karein.")
+        except sr.RequestError as e:
+            st.error(f"Internet connection check karein ya Google servicebusy hai: {e}")
+        except Exception as e:
+            st.error(f"Audio process karne mein error aya:{e}")
 text_prompt = st.chat_input("Apna swal likhein..")
 if text_prompt:
     prompt = text_prompt
