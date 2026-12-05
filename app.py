@@ -77,7 +77,7 @@ if prompt:
         with st.chat_message("assistant"):
             with st.spinner("AI soch raha hai..."):
                 try:
-                    client = genai.client(api_key=API_KEY)
+                    client = genai.Client(api_key=API_KEY)
                     models_to_try =[
                         "gemini-3.5-glash-lite",
                         "gemini-3.1-flash-lite",
