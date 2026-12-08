@@ -97,7 +97,7 @@ if uploaded_file is not None:
                     text_splitter = RecursiveCharacterTextSplitter(chunk_size=10000, chunk_overlap=1000)
                     chunks = text_splitter.split_text(text)
                     
-                    embeddings = GoogleGenerativeAIEmbeddings(model="models\embedding-001")
+                    embeddings = GoogleGenerativeAIEmbeddings(model="models/gemini-embedding-001")
                     vectorstore = FAISS.from_texts(chunks, embedding=embeddings)
                     st.session_state.vectorstore = vectorstore
                     st.success("Nayi PDF tayyar hai! Ab aap iske baare mein sawal pooch sakte hain.")
