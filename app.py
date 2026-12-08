@@ -144,7 +144,7 @@ if prompt:
                 
                 client = genai.Client(api_key=API_KEY)
                 response = client.models.generate_content_stream(
-                    model="gemini-1.5-flash", contents=final_prompt
+                    model="gemini-2.0-flash", contents=final_prompt
                 )
             else:
                 client = genai.Client(api_key=API_KEY)
@@ -152,7 +152,7 @@ if prompt:
                 gemini_history = [{"role": "user" if m["role"]=="user" else "model", "parts": [{"text": m["content"]}]} for m in history]
                 
                 response = client.models.generate_content_stream(
-                    model="gemini-1.5-flash", contents=gemini_history
+                    model="gemini-2.0-flash", contents=gemini_history
                 )
 
             def generate_chunks():
