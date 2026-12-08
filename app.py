@@ -84,7 +84,7 @@ if uploaded_file is not None and "vectorstore" not in st.session_state:
             chunks = text_splitter.split_text(text)
             
             # 3. FAISS Vector Database banayein
-            embeddings = GoogleGenerativeAIEmbeddings(model="models/embedding-001")
+            embeddings = GoogleGenerativeAIEmbeddings(model="gemini-embedding-001")
             vectorstore = FAISS.from_texts(chunks, embedding=embeddings)
             
             # Memory mein save karein taake baar baar process na ho
