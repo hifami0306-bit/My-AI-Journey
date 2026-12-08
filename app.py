@@ -71,23 +71,38 @@ os.environ["GOOGLE_API_KEY"] = API_KEY
 st.title("🤖 Mera Advanced AI Chatbot")
 
 # PDF PROCESSING (RAG)
-if uploaded_file is not None and "vectorstore" not in st.session_state:
-    with st.spinner("PDF process ho rahi hai... (Thoda waqt lag sakta hai)"):
-        try:
-            pdf_reader = pypdf.PdfReader(uploaded_file)
-            text = ""
-            for page in pdf_reader.pages:
-                text += page.extract_text() + "\n"
-            
-            text_splitter = RecursiveCharacterTextSplitter(chunk_size=10000, chunk_overlap=1000)
-            chunks = text_splitter.split_text(text)
-            
-            embeddings = GoogleGenerativeAIEmbeddings(model="gemini-embedding-001")
-            vectorstore = FAISS.from_texts(chunks, embedding=embeddings)
-            st.session_state.vectorstore = vectorstore
-            st.success("PDF tayyar hai! Ab aap iske baare mein sawal pooch sakte hain.")
-        except Exception as e:
-            st.error(f"PDF process karne mein error aya: {e}")
+if uploaded_file is not None:
+    # Check karein ke kya nayi file upload hui hai
+    if "current_pdf_name" not in st.session_state or st.session_state.current_pdf_name != uploaded_file.name:
+        st.session_state.current_pdf_name = uploaded_file.name
+        
+        # Purana data aur chat clear karein
+        if "vectorstore" in st.session_state:
+            del st.session_state.vectorstore
+        clear_messages() 
+        
+        with st.spinner("Nayi PDF process ho rahi hai... (Thoda waqt lag sakta hai)"):
+            try:
+                pdf_reader = pypdf.PdfReader(uploaded_file)
+                text = ""
+                for page in pdf_reader.pages:
+                    extracted = page.extract_text()
+                    if extracted:
+                        text += extracted + "\n"
+                
+                # Check karein ke PDF mein waqai text hai ya woh sirf image (scan) hai
+                if len(text.strip()) < 50:
+                     st.error("⚠️ Yeh PDF scanned image lag rahi hai, isme text nahi hai. Baraye meharbani text wali PDF (jaise Word se banayi hui) upload karein.")
+                else:
+                    text_splitter = RecursiveCharacterTextSplitter(chunk_size=10000, chunk_overlap=1000)
+                    chunks = text_splitter.split_text(text)
+                    
+                    embeddings = GoogleGenerativeAIEmbeddings(model="models\embedding-001")
+                    vectorstore = FAISS.from_texts(chunks, embedding=embeddings)
+                    st.session_state.vectorstore = vectorstore
+                    st.success("Nayi PDF tayyar hai! Ab aap iske baare mein sawal pooch sakte hain.")
+            except Exception as e:
+                st.error(f"PDF process karne mein error aya: {e}")
 
 # Chat History
 messages = load_messages()
@@ -129,7 +144,7 @@ if prompt:
                 
                 client = genai.Client(api_key=API_KEY)
                 response = client.models.generate_content_stream(
-                    model="gemini-3.8-flash", contents=final_prompt
+                    model="gemini-1.5-flash", contents=final_prompt
                 )
             else:
                 client = genai.Client(api_key=API_KEY)
@@ -137,7 +152,7 @@ if prompt:
                 gemini_history = [{"role": "user" if m["role"]=="user" else "model", "parts": [{"text": m["content"]}]} for m in history]
                 
                 response = client.models.generate_content_stream(
-                    model="gemini-3.8-flash", contents=gemini_history
+                    model="gemini-1.5-flash", contents=gemini_history
                 )
 
             def generate_chunks():
