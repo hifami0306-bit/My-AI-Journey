@@ -75,7 +75,7 @@ if "current_session" not in st.session_state:
 # --- SIDEBAR ---
 with st.sidebar:
     if os.path.exists("talha.jpg"):
-        st.image("talha.jpg.jpeg", width=150)
+        st.image("talha.jpg", width=150)
     elif os.path.exists("talha.jpg"):
         st.image("talha.jpg", width=150)
         
