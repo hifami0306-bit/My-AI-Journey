@@ -68,7 +68,7 @@ API_KEY = st.secrets["API_KEY"]
 os.environ["GOOGLE_API_KEY"] = API_KEY
 
 # --- MAIN SCREEN ---
-st.title("🤖 Mera Advanced AI Chatbot")
+st.title("🤖 My Advanced AI Chatbot")
 
 # PDF PROCESSING (RAG)
 if uploaded_file is not None:
