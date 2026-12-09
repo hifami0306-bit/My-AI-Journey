@@ -44,7 +44,7 @@ st.set_page_config(page_title="My AI Bot", layout="centered")
 # --- SIDEBAR ---
 with st.sidebar:
     # Aapki picture ka asal naam jo ab pata chal gaya hai
-    st.image("talha.jpg.jpeg", width=150)
+    st.image("talha.jpg", width=150)
         
     st.title("Muhammad Talha")
     st.write("---")
