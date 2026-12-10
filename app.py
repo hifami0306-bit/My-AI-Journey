@@ -14,7 +14,7 @@ from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_community.vectorstores import FAISS
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-DB_NAME = 'chat_history_v4.db'
+DB_NAME = 'chat_history_v5.db' # Naya database version
 
 # ==========================================
 # 1. DATABASE SETUP
@@ -186,7 +186,7 @@ if text_prompt:
     prompt = text_prompt
 
 # ==========================================
-# 5. AI RESPONSE LOGIC
+# 5. AI RESPONSE LOGIC (Smart Retry & Fallback)
 # ==========================================
 if prompt:
     with st.chat_message("user"):
@@ -199,7 +199,7 @@ if prompt:
 
     with st.chat_message("assistant"):
         try:
-            # ================= IMAGE GENERATION (High Quality Pollinations) =================
+            # ================= IMAGE GENERATION (With Fallback) =================
             if image_mode:
                 with st.spinner("Tasveer ban rahi hai... (High Quality mode)"):
                     
@@ -220,37 +220,41 @@ if prompt:
                         
                     final_prompt = prompt + ", " + s_prompt
                     
-                    models_to_try = ["flux", "turbo"]
+                    # Fallback Models for Image
+                    models_to_try = ["flux", "turbo", "sana"]
                     image_loaded = False
                     
                     for model_name in models_to_try:
                         if image_loaded: break
-                        try:
-                            encoded_prompt = urllib.parse.quote(final_prompt)
-                            image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?model={model_name}&width={base_w}&height={base_h}&enhance=true&seed={int(time.time())}"
-                            
-                            response = requests.get(image_url, timeout=40)
-                            if response.status_code == 200:
-                                img = Image.open(io.BytesIO(response.content))
+                        for attempt in range(2): # Har model ko 2 dafa try karega
+                            try:
+                                encoded_prompt = urllib.parse.quote(final_prompt)
+                                image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?model={model_name}&width={base_w}&height={base_h}&enhance=true&seed={int(time.time())}"
                                 
-                                # WATERMARK REMOVAL (Neeche se 45 pixels kaat rahe hain)
-                                width, height = img.size
-                                cropped_img = img.crop((0, 0, width, height - 45)) 
+                                response = requests.get(image_url, timeout=40)
+                                if response.status_code == 200:
+                                    img = Image.open(io.BytesIO(response.content))
+                                    
+                                    # WATERMARK REMOVAL (Crop 45 pixels from bottom)
+                                    width, height = img.size
+                                    cropped_img = img.crop((0, 0, width, height - 45)) 
+                                    
+                                    st.image(cropped_img, caption=f"{prompt} (Style: {style})")
+                                    save_message(st.session_state.current_session, "assistant", f"🎨 Image generated: {prompt}")
+                                    image_loaded = True
+                                    break # Image mil gayi, loop se bahar
+                            except Exception:
+                                time.sleep(1) # Agar error aye to 1 sec wait karke dobara try karein
+                                continue 
                                 
-                                st.image(cropped_img, caption=f"{prompt} (Style: {style})")
-                                save_message(st.session_state.current_session, "assistant", f"🎨 Image generated: {prompt}")
-                                image_loaded = True
-                            
-                        except Exception as e:
-                            continue 
-                            
                     if not image_loaded:
-                        st.error("Image service busy hai. Thodi der baad try karein.")
+                        st.error("Tasveer abhi nahi ban saki (Server Busy). Thodi der baad dobara koshish karein.")
 
-            # ================= TEXT / PDF CHAT =================
+            # ================= TEXT / PDF CHAT (Smart Retry) =================
             else:
                 client = genai.Client(api_key=API_KEY)
                 
+                # Text Models Fallback
                 models_to_try = ["gemini-3.8-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
                 response = None
                 last_error = None
@@ -264,15 +268,22 @@ if prompt:
                     history = load_messages(st.session_state.current_session)
                     contents = [{"role": "user" if m["role"]=="user" else "model", "parts": [{"text": m["content"]}]} for m in history]
 
+                # Smart Retry Logic for 503 Errors
                 for model_name in models_to_try:
-                    try:
-                        response = client.models.generate_content_stream(
-                            model=model_name, contents=contents
-                        )
-                        break 
-                    except Exception as e:
-                        last_error = e
-                        continue 
+                    if response: break
+                    for attempt in range(3): # Har model ko 3 dafa try karega
+                        try:
+                            response = client.models.generate_content_stream(
+                                model=model_name, contents=contents
+                            )
+                            break # Jawab mil gaya
+                        except Exception as e:
+                            last_error = e
+                            if "503" in str(e) or "UNAVAILABLE" in str(e):
+                                time.sleep(2) # 503 error par 2 sec wait karein
+                                continue # Dobara try karein
+                            else:
+                                break # Agar koi aur error hai to agla model try karein
 
                 if response:
                     def generate_chunks():
@@ -283,7 +294,7 @@ if prompt:
                     full_response = st.write_stream(generate_chunks())
                     save_message(st.session_state.current_session, "assistant", full_response)
                 else:
-                    st.error(f"Saare AI models busy hain. Error: {last_error}")
+                    st.error(f"AI server abhi bohat busy hai. Thodi der baad try karein. (Error: {last_error})")
                     
         except Exception as e:
             st.error(f"Error aya: {e}")
