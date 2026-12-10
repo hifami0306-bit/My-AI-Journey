@@ -5,15 +5,15 @@ import sqlite3
 import pypdf
 import os
 import uuid
-import requests
+import urllib.parse
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_community.vectorstores import FAISS
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-import urllib.parse
-DB_NAME = 'chat_history_v2.db'
+
+DB_NAME = 'chat_history_v3.db' # Naya database
 
 # ==========================================
-# 1. DATABASE SETUP (Chat Save Karne Ke Liye)
+# 1. DATABASE SETUP
 # ==========================================
 def init_db():
     conn = sqlite3.connect(DB_NAME)
@@ -63,12 +63,11 @@ def load_messages(session_id):
     conn.close()
     return [{"role": r, "content": c} for r, c in rows]
 
-# Database Start Karein
 init_db()
 st.set_page_config(page_title="My AI Bot", layout="centered")
 
 # ==========================================
-# 2. SESSION STATE SETUP
+# 2. SESSION STATE
 # ==========================================
 if "current_session" not in st.session_state:
     sessions = get_all_sessions()
@@ -78,7 +77,7 @@ if "current_session" not in st.session_state:
         st.session_state.current_session = sessions[0][0]
 
 # ==========================================
-# 3. SIDEBAR (Left Menu)
+# 3. SIDEBAR
 # ==========================================
 with st.sidebar:
     if os.path.exists("talha.jpg.jpeg"):
@@ -89,11 +88,9 @@ with st.sidebar:
     st.title("Muhammad Talha")
     st.write("---")
     
-    # AI Modes
     st.subheader("🎨 AI Mode")
     image_mode = st.toggle("Image Generation ON karein")
     
-    # Image Settings (Sirf tab dikhein jab mode ON ho)
     if image_mode:
         st.subheader("🖼️ Image Settings")
         st.selectbox("Aspect Ratio", ["1:1 (Square)", "16:9 (Landscape)", "9:16 (Portrait)", "4:3 (Classic)", "3:4 (Vertical)"], key="aspect_ratio")
@@ -101,15 +98,12 @@ with st.sidebar:
         st.selectbox("Style", ["Realistic", "Anime", "3D Render", "Cyberpunk", "Fantasy"], key="image_style")
     
     st.write("---")
-    
-    # New Chat
     if st.button("➕ New Chat", use_container_width=True):
         st.session_state.current_session = create_new_session()
         if "vectorstore" in st.session_state:
             del st.session_state.vectorstore
         st.rerun()
         
-    # Chat History
     st.subheader("🕰️ Chat History")
     all_sessions = get_all_sessions()
     for sess_id, title in all_sessions:
@@ -127,7 +121,6 @@ with st.sidebar:
     st.subheader("🎤 Voice Input")
     audio_value = st.audio_input("Record karein", key="voice_recorder")
 
-# API Key
 API_KEY = st.secrets["API_KEY"]
 os.environ["GOOGLE_API_KEY"] = API_KEY
 
@@ -136,7 +129,7 @@ os.environ["GOOGLE_API_KEY"] = API_KEY
 # ==========================================
 st.title("🤖 Mera Advanced AI Chatbot")
 
-# PDF PROCESSING (RAG)
+# PDF Processing
 if uploaded_file is not None and not image_mode:
     if "current_pdf_name" not in st.session_state or st.session_state.current_pdf_name != uploaded_file.name:
         st.session_state.current_pdf_name = uploaded_file.name
@@ -163,13 +156,13 @@ if uploaded_file is not None and not image_mode:
             except Exception as e:
                 st.error(f"PDF process error: {e}")
 
-# Chat History Display
+# Chat Display
 messages = load_messages(st.session_state.current_session)
 for message in messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
 
-# Voice Input Logic
+# Voice Logic
 prompt = None
 if audio_value:
     r = sr.Recognizer()
@@ -202,59 +195,53 @@ if prompt:
 
     with st.chat_message("assistant"):
         try:
-            # ---------------- IMAGE GENERATION (Unlimited & Customizable) ----------------
+            # IMAGE GENERATION
             if image_mode:
-    with st.spinner("Tasveer ban rahi hai... (Thoda waqt lag sakta hai)"):
-        
-        aspect = st.session_state.get("aspect_ratio", "1:1 (Square)")
-        if "16:9" in aspect: base_w, base_h = 1920, 1080
-        elif "9:16" in aspect: base_w, base_h = 1080, 1920
-        elif "4:3" in aspect: base_w, base_h = 1440, 1080
-        elif "3:4" in aspect: base_w, base_h = 1080, 1440
-        else: base_w, base_h = 1024, 1024
-            
-        res = st.session_state.get("resolution", "Standard (1080p)")
-        mult = 2 if "4K" in res else 1.5 if "2K" in res else 1
-        f_w, f_h = int(base_w * mult), int(base_h * mult)
-        
-        style = st.session_state.get("image_style", "Realistic")
-        if style == "Realistic": s_prompt = ", ultra realistic, 8k uhd, photorealistic, cinematic lighting"
-        elif style == "Anime": s_prompt = ", anime style, studio ghibli, vibrant colors, 2d"
-        elif style == "3D Render": s_prompt = ", 3d render, octane render, unreal engine 5"
-        elif style == "Cyberpunk": s_prompt = ", cyberpunk, neon lights, futuristic city"
-        elif style == "Fantasy": s_prompt = ", fantasy art, magical, dreamy, epic composition"
-        else: s_prompt = ""
-            
-        final_prompt = prompt + s_prompt
-        
-        # Yahan direct URL bana rahe hain, koi library use nahi ho rahi
-        encoded_prompt = urllib.parse.quote(final_prompt)
-        image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?model=flux&width={f_w}&height={f_h}&nologo=true"
-        
-        st.image(image_url, caption=f"{prompt} (Style: {style})")
-        save_message(st.session_state.current_session, "assistant", f"🎨 Image generated: {prompt}")
+                with st.spinner("Tasveer ban rahi hai... (Thoda waqt lag sakta hai)"):
+                    
+                    aspect = st.session_state.get("aspect_ratio", "1:1 (Square)")
+                    if "16:9" in aspect: base_w, base_h = 1920, 1080
+                    elif "9:16" in aspect: base_w, base_h = 1080, 1920
+                    elif "4:3" in aspect: base_w, base_h = 1440, 1080
+                    elif "3:4" in aspect: base_w, base_h = 1080, 1440
+                    else: base_w, base_h = 1024, 1024
+                        
+                    res = st.session_state.get("resolution", "Standard (1080p)")
+                    mult = 2 if "4K" in res else 1.5 if "2K" in res else 1
+                    f_w, f_h = int(base_w * mult), int(base_h * mult)
+                    
+                    style = st.session_state.get("image_style", "Realistic")
+                    if style == "Realistic": s_prompt = ", ultra realistic, 8k uhd, photorealistic, cinematic lighting"
+                    elif style == "Anime": s_prompt = ", anime style, studio ghibli, vibrant colors, 2d"
+                    elif style == "3D Render": s_prompt = ", 3d render, octane render, unreal engine 5"
+                    elif style == "Cyberpunk": s_prompt = ", cyberpunk, neon lights, futuristic city"
+                    elif style == "Fantasy": s_prompt = ", fantasy art, magical, dreamy, epic composition"
+                    else: s_prompt = ""
+                        
+                    final_prompt = prompt + s_prompt
+                    
+                    encoded_prompt = urllib.parse.quote(final_prompt)
+                    image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?model=flux&width={f_w}&height={f_h}&nologo=true"
+                    
+                    st.image(image_url, caption=f"{prompt} (Style: {style})")
+                    save_message(st.session_state.current_session, "assistant", f"🎨 Image generated: {prompt}")
 
-            # ---------------- TEXT / PDF CHAT (Multi-Model Fallback) ----------------
+            # TEXT / PDF CHAT
             else:
                 client = genai.Client(api_key=API_KEY)
-                
-                # Model list (Agar ek fail ho to doosra chalega)
                 models_to_try = ["gemini-3.8-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
                 response = None
                 last_error = None
 
-                # PDF Context
                 if "vectorstore" in st.session_state:
                     docs = st.session_state.vectorstore.similarity_search(prompt, k=3)
                     context = "\n\n".join([doc.page_content for doc in docs])
                     final_prompt = f"Document Context:\n{context}\n\nUser Question: {prompt}"
                     contents = final_prompt
-                # Normal History
                 else:
                     history = load_messages(st.session_state.current_session)
                     contents = [{"role": "user" if m["role"]=="user" else "model", "parts": [{"text": m["content"]}]} for m in history]
 
-                # Try Models
                 for model_name in models_to_try:
                     try:
                         response = client.models.generate_content_stream(
