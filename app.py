@@ -1,16 +1,20 @@
 import streamlit as st
 from google import genai
-from google.genai import types # Image generation ke liye zaroori
 import speech_recognition as sr
 import sqlite3
 import pypdf
 import os
 import uuid
+import urllib.parse
+import requests
+import io
+import time
+from PIL import Image
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_community.vectorstores import FAISS
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-DB_NAME = 'chat_history_v4.db' # Naya database
+DB_NAME = 'chat_history_v4.db'
 
 # ==========================================
 # 1. DATABASE SETUP
@@ -77,7 +81,7 @@ if "current_session" not in st.session_state:
         st.session_state.current_session = sessions[0][0]
 
 # ==========================================
-# 3. SIDEBAR (Menu)
+# 3. SIDEBAR
 # ==========================================
 with st.sidebar:
     if os.path.exists("talha.jpg.jpeg"):
@@ -195,40 +199,53 @@ if prompt:
 
     with st.chat_message("assistant"):
         try:
-            # ================= IMAGE GENERATION (Google Imagen 3) =================
+            # ================= IMAGE GENERATION (High Quality Pollinations) =================
             if image_mode:
-                with st.spinner("Tasveer ban rahi hai... (Google Imagen 3)"):
-                    try:
-                        client = genai.Client(api_key=API_KEY)
+                with st.spinner("Tasveer ban rahi hai... (High Quality mode)"):
+                    
+                    aspect = st.session_state.get("aspect_ratio", "1:1 (Square)")
+                    if "16:9" in aspect: base_w, base_h = 1920, 1080
+                    elif "9:16" in aspect: base_w, base_h = 1080, 1920
+                    else: base_w, base_h = 1024, 1024
                         
-                        style = st.session_state.get("image_style", "Realistic")
-                        if style == "Realistic": s_prompt = ", photorealistic, 8k uhd, highly detailed, cinematic lighting"
-                        elif style == "Anime": s_prompt = ", anime style, vibrant colors, 2d illustration"
-                        elif style == "3D Render": s_prompt = ", 3d render, octane render, unreal engine 5"
-                        elif style == "Cyberpunk": s_prompt = ", cyberpunk, neon lights, futuristic city"
-                        elif style == "Fantasy": s_prompt = ", fantasy art, magical, dreamy, epic composition"
-                        else: s_prompt = ""
+                    style = st.session_state.get("image_style", "Realistic")
+                    quality_boost = "masterpiece, best quality, ultra-detailed, 8k resolution, cinematic lighting, sharp focus, "
+                    
+                    if style == "Realistic": s_prompt = quality_boost + "photorealistic, professional photography, hyper-realistic"
+                    elif style == "Anime": s_prompt = quality_boost + "anime style, studio ghibli, vibrant colors, 2d illustration"
+                    elif style == "3D Render": s_prompt = quality_boost + "3d render, octane render, unreal engine 5"
+                    elif style == "Cyberpunk": s_prompt = quality_boost + "cyberpunk, neon lights, futuristic city"
+                    elif style == "Fantasy": s_prompt = quality_boost + "fantasy art, magical, dreamy, epic composition"
+                    else: s_prompt = quality_boost
+                        
+                    final_prompt = prompt + ", " + s_prompt
+                    
+                    models_to_try = ["flux", "turbo"]
+                    image_loaded = False
+                    
+                    for model_name in models_to_try:
+                        if image_loaded: break
+                        try:
+                            encoded_prompt = urllib.parse.quote(final_prompt)
+                            image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?model={model_name}&width={base_w}&height={base_h}&enhance=true&seed={int(time.time())}"
                             
-                        final_prompt = prompt + s_prompt
-                        
-                        # Google Imagen 3 Model
-                        response = client.models.generate_images(
-                            model='imagen-3.0-generate-001',
-                            prompt=final_prompt,
-                            config=types.GenerateImagesConfig(
-                                number_of_images=1,
-                                output_mime_type="image/jpeg",
-                            )
-                        )
-                        
-                        if response.generated_images:
-                            image_bytes = response.generated_images[0].image.image_bytes
-                            st.image(image_bytes, caption=f"{prompt} (Style: {style})")
-                            save_message(st.session_state.current_session, "assistant", f"🎨 Image generated: {prompt}")
-                        else:
-                            st.error("Image generate nahi ho saki.")
-                    except Exception as img_e:
-                        st.error(f"Image Error: {img_e}. Aapki API key mein Imagen ka access nahi hai.")
+                            response = requests.get(image_url, timeout=40)
+                            if response.status_code == 200:
+                                img = Image.open(io.BytesIO(response.content))
+                                
+                                # WATERMARK REMOVAL (Neeche se 45 pixels kaat rahe hain)
+                                width, height = img.size
+                                cropped_img = img.crop((0, 0, width, height - 45)) 
+                                
+                                st.image(cropped_img, caption=f"{prompt} (Style: {style})")
+                                save_message(st.session_state.current_session, "assistant", f"🎨 Image generated: {prompt}")
+                                image_loaded = True
+                            
+                        except Exception as e:
+                            continue 
+                            
+                    if not image_loaded:
+                        st.error("Image service busy hai. Thodi der baad try karein.")
 
             # ================= TEXT / PDF CHAT =================
             else:
@@ -266,7 +283,7 @@ if prompt:
                     full_response = st.write_stream(generate_chunks())
                     save_message(st.session_state.current_session, "assistant", full_response)
                 else:
-                    st.error(f"Saare models busy hain. Error: {last_error}")
+                    st.error(f"Saare AI models busy hain. Error: {last_error}")
                     
         except Exception as e:
             st.error(f"Error aya: {e}")
