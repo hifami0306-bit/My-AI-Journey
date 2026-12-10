@@ -6,11 +6,12 @@ import pypdf
 import os
 import uuid
 import urllib.parse
+import time
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_community.vectorstores import FAISS
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-DB_NAME = 'chat_history_v3.db' # Naya database
+DB_NAME = 'chat_history_v3.db'
 
 # ==========================================
 # 1. DATABASE SETUP
@@ -195,10 +196,11 @@ if prompt:
 
     with st.chat_message("assistant"):
         try:
-            # IMAGE GENERATION
+            # ---------------- IMAGE GENERATION (High Quality & Fallback) ----------------
             if image_mode:
-                with st.spinner("Tasveer ban rahi hai... (Thoda waqt lag sakta hai)"):
+                with st.spinner("Tasveer ban rahi hai... (High Quality mode)"):
                     
+                    # 1. Aspect Ratio & Resolution
                     aspect = st.session_state.get("aspect_ratio", "1:1 (Square)")
                     if "16:9" in aspect: base_w, base_h = 1920, 1080
                     elif "9:16" in aspect: base_w, base_h = 1080, 1920
@@ -210,23 +212,47 @@ if prompt:
                     mult = 2 if "4K" in res else 1.5 if "2K" in res else 1
                     f_w, f_h = int(base_w * mult), int(base_h * mult)
                     
+                    # 2. Style & Quality Prompts (ChatGPT jaisi quality ke liye)
                     style = st.session_state.get("image_style", "Realistic")
-                    if style == "Realistic": s_prompt = ", ultra realistic, 8k uhd, photorealistic, cinematic lighting"
-                    elif style == "Anime": s_prompt = ", anime style, studio ghibli, vibrant colors, 2d"
-                    elif style == "3D Render": s_prompt = ", 3d render, octane render, unreal engine 5"
-                    elif style == "Cyberpunk": s_prompt = ", cyberpunk, neon lights, futuristic city"
-                    elif style == "Fantasy": s_prompt = ", fantasy art, magical, dreamy, epic composition"
-                    else: s_prompt = ""
+                    quality_boost = "masterpiece, best quality, ultra-detailed, 8k resolution, cinematic lighting, sharp focus, "
+                    
+                    if style == "Realistic": 
+                        s_prompt = quality_boost + "photorealistic, professional photography, hyper-realistic"
+                    elif style == "Anime": 
+                        s_prompt = quality_boost + "anime style, studio ghibli, vibrant colors, 2d illustration"
+                    elif style == "3D Render": 
+                        s_prompt = quality_boost + "3d render, octane render, unreal engine 5, volumetric lighting"
+                    elif style == "Cyberpunk": 
+                        s_prompt = quality_boost + "cyberpunk, neon lights, futuristic city, highly detailed"
+                    elif style == "Fantasy": 
+                        s_prompt = quality_boost + "fantasy art, magical, dreamy, epic composition"
+                    else: 
+                        s_prompt = quality_boost
                         
-                    final_prompt = prompt + s_prompt
+                    final_prompt = prompt + ", " + s_prompt
                     
-                    encoded_prompt = urllib.parse.quote(final_prompt)
-                    image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?model=flux&width={f_w}&height={f_h}&nologo=true"
+                    # 3. Multi-Model Fallback (Agar ek busy ho to doosra)
+                    models_to_try = ["flux", "turbo", "sana"]
+                    image_loaded = False
                     
-                    st.image(image_url, caption=f"{prompt} (Style: {style})")
-                    save_message(st.session_state.current_session, "assistant", f"🎨 Image generated: {prompt}")
+                    for model_name in models_to_try:
+                        if image_loaded: break
+                        try:
+                            encoded_prompt = urllib.parse.quote(final_prompt)
+                            # nologo=true (watermark hatane ke liye), enhance=true (quality badhane ke liye)
+                            image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?model={model_name}&width={f_w}&height={f_h}&nologo=true&enhance=true&seed={int(time.time())}"
+                            
+                            st.image(image_url, caption=f"{prompt} (Model: {model_name}, Style: {style})")
+                            save_message(st.session_state.current_session, "assistant", f"🎨 Image generated: {prompt} (Model: {model_name})")
+                            image_loaded = True
+                            
+                        except Exception as e:
+                            continue # Agla model try karein
+                            
+                    if not image_loaded:
+                        st.error("Saare image models busy hain. Thodi der baad try karein.")
 
-            # TEXT / PDF CHAT
+            # ---------------- TEXT / PDF CHAT ----------------
             else:
                 client = genai.Client(api_key=API_KEY)
                 models_to_try = ["gemini-3.8-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
