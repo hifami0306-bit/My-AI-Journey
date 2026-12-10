@@ -6,7 +6,6 @@ import pypdf
 import os
 import uuid
 import requests
-from pollinations import Pollinations
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_community.vectorstores import FAISS
 from langchain_text_splitters import RecursiveCharacterTextSplitter
