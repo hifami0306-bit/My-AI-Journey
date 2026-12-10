@@ -1,17 +1,16 @@
 import streamlit as st
 from google import genai
+from google.genai import types # Image generation ke liye zaroori
 import speech_recognition as sr
 import sqlite3
 import pypdf
 import os
 import uuid
-import urllib.parse
-import time
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_community.vectorstores import FAISS
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-DB_NAME = 'chat_history_v3.db'
+DB_NAME = 'chat_history_v4.db' # Naya database
 
 # ==========================================
 # 1. DATABASE SETUP
@@ -78,7 +77,7 @@ if "current_session" not in st.session_state:
         st.session_state.current_session = sessions[0][0]
 
 # ==========================================
-# 3. SIDEBAR
+# 3. SIDEBAR (Menu)
 # ==========================================
 with st.sidebar:
     if os.path.exists("talha.jpg.jpeg"):
@@ -94,8 +93,7 @@ with st.sidebar:
     
     if image_mode:
         st.subheader("🖼️ Image Settings")
-        st.selectbox("Aspect Ratio", ["1:1 (Square)", "16:9 (Landscape)", "9:16 (Portrait)", "4:3 (Classic)", "3:4 (Vertical)"], key="aspect_ratio")
-        st.selectbox("Resolution", ["Standard (1080p)", "2K (High Res)", "4K (Ultra HD)"], key="resolution")
+        st.selectbox("Aspect Ratio", ["1:1 (Square)", "16:9 (Landscape)", "9:16 (Portrait)"], key="aspect_ratio")
         st.selectbox("Style", ["Realistic", "Anime", "3D Render", "Cyberpunk", "Fantasy"], key="image_style")
     
     st.write("---")
@@ -122,6 +120,7 @@ with st.sidebar:
     st.subheader("🎤 Voice Input")
     audio_value = st.audio_input("Record karein", key="voice_recorder")
 
+# API Key
 API_KEY = st.secrets["API_KEY"]
 os.environ["GOOGLE_API_KEY"] = API_KEY
 
@@ -196,65 +195,45 @@ if prompt:
 
     with st.chat_message("assistant"):
         try:
-            # ---------------- IMAGE GENERATION (High Quality & Fallback) ----------------
+            # ================= IMAGE GENERATION (Google Imagen 3) =================
             if image_mode:
-                with st.spinner("Tasveer ban rahi hai... (High Quality mode)"):
-                    
-                    # 1. Aspect Ratio & Resolution
-                    aspect = st.session_state.get("aspect_ratio", "1:1 (Square)")
-                    if "16:9" in aspect: base_w, base_h = 1920, 1080
-                    elif "9:16" in aspect: base_w, base_h = 1080, 1920
-                    elif "4:3" in aspect: base_w, base_h = 1440, 1080
-                    elif "3:4" in aspect: base_w, base_h = 1080, 1440
-                    else: base_w, base_h = 1024, 1024
+                with st.spinner("Tasveer ban rahi hai... (Google Imagen 3)"):
+                    try:
+                        client = genai.Client(api_key=API_KEY)
                         
-                    res = st.session_state.get("resolution", "Standard (1080p)")
-                    mult = 2 if "4K" in res else 1.5 if "2K" in res else 1
-                    f_w, f_h = int(base_w * mult), int(base_h * mult)
-                    
-                    # 2. Style & Quality Prompts (ChatGPT jaisi quality ke liye)
-                    style = st.session_state.get("image_style", "Realistic")
-                    quality_boost = "masterpiece, best quality, ultra-detailed, 8k resolution, cinematic lighting, sharp focus, "
-                    
-                    if style == "Realistic": 
-                        s_prompt = quality_boost + "photorealistic, professional photography, hyper-realistic"
-                    elif style == "Anime": 
-                        s_prompt = quality_boost + "anime style, studio ghibli, vibrant colors, 2d illustration"
-                    elif style == "3D Render": 
-                        s_prompt = quality_boost + "3d render, octane render, unreal engine 5, volumetric lighting"
-                    elif style == "Cyberpunk": 
-                        s_prompt = quality_boost + "cyberpunk, neon lights, futuristic city, highly detailed"
-                    elif style == "Fantasy": 
-                        s_prompt = quality_boost + "fantasy art, magical, dreamy, epic composition"
-                    else: 
-                        s_prompt = quality_boost
+                        style = st.session_state.get("image_style", "Realistic")
+                        if style == "Realistic": s_prompt = ", photorealistic, 8k uhd, highly detailed, cinematic lighting"
+                        elif style == "Anime": s_prompt = ", anime style, vibrant colors, 2d illustration"
+                        elif style == "3D Render": s_prompt = ", 3d render, octane render, unreal engine 5"
+                        elif style == "Cyberpunk": s_prompt = ", cyberpunk, neon lights, futuristic city"
+                        elif style == "Fantasy": s_prompt = ", fantasy art, magical, dreamy, epic composition"
+                        else: s_prompt = ""
+                            
+                        final_prompt = prompt + s_prompt
                         
-                    final_prompt = prompt + ", " + s_prompt
-                    
-                    # 3. Multi-Model Fallback (Agar ek busy ho to doosra)
-                    models_to_try = ["flux", "turbo", "sana"]
-                    image_loaded = False
-                    
-                    for model_name in models_to_try:
-                        if image_loaded: break
-                        try:
-                            encoded_prompt = urllib.parse.quote(final_prompt)
-                            # nologo=true (watermark hatane ke liye), enhance=true (quality badhane ke liye)
-                            image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?model={model_name}&width={f_w}&height={f_h}&nologo=true&enhance=true&seed={int(time.time())}"
-                            
-                            st.image(image_url, caption=f"{prompt} (Model: {model_name}, Style: {style})")
-                            save_message(st.session_state.current_session, "assistant", f"🎨 Image generated: {prompt} (Model: {model_name})")
-                            image_loaded = True
-                            
-                        except Exception as e:
-                            continue # Agla model try karein
-                            
-                    if not image_loaded:
-                        st.error("Saare image models busy hain. Thodi der baad try karein.")
+                        # Google Imagen 3 Model
+                        response = client.models.generate_images(
+                            model='imagen-3.0-generate-001',
+                            prompt=final_prompt,
+                            config=types.GenerateImagesConfig(
+                                number_of_images=1,
+                                output_mime_type="image/jpeg",
+                            )
+                        )
+                        
+                        if response.generated_images:
+                            image_bytes = response.generated_images[0].image.image_bytes
+                            st.image(image_bytes, caption=f"{prompt} (Style: {style})")
+                            save_message(st.session_state.current_session, "assistant", f"🎨 Image generated: {prompt}")
+                        else:
+                            st.error("Image generate nahi ho saki.")
+                    except Exception as img_e:
+                        st.error(f"Image Error: {img_e}. Aapki API key mein Imagen ka access nahi hai.")
 
-            # ---------------- TEXT / PDF CHAT ----------------
+            # ================= TEXT / PDF CHAT =================
             else:
                 client = genai.Client(api_key=API_KEY)
+                
                 models_to_try = ["gemini-3.8-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
                 response = None
                 last_error = None
@@ -287,7 +266,7 @@ if prompt:
                     full_response = st.write_stream(generate_chunks())
                     save_message(st.session_state.current_session, "assistant", full_response)
                 else:
-                    st.error(f"Saare AI models busy hain. Error: {last_error}")
+                    st.error(f"Saare models busy hain. Error: {last_error}")
                     
         except Exception as e:
             st.error(f"Error aya: {e}")
