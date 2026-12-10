@@ -9,7 +9,7 @@ import requests
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_community.vectorstores import FAISS
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-
+import urllib.parse
 DB_NAME = 'chat_history_v2.db'
 
 # ==========================================
@@ -204,39 +204,35 @@ if prompt:
         try:
             # ---------------- IMAGE GENERATION (Unlimited & Customizable) ----------------
             if image_mode:
-                with st.spinner("Tasveer ban rahi hai... (Thoda waqt lag sakta hai)"):
-                    client_img = Pollinations()
-                    
-                    # Aspect Ratio
-                    aspect = st.session_state.get("aspect_ratio", "1:1 (Square)")
-                    if "16:9" in aspect: base_w, base_h = 1920, 1080
-                    elif "9:16" in aspect: base_w, base_h = 1080, 1920
-                    elif "4:3" in aspect: base_w, base_h = 1440, 1080
-                    elif "3:4" in aspect: base_w, base_h = 1080, 1440
-                    else: base_w, base_h = 1024, 1024
-                        
-                    # Resolution
-                    res = st.session_state.get("resolution", "Standard (1080p)")
-                    mult = 2 if "4K" in res else 1.5 if "2K" in res else 1
-                    f_w, f_h = int(base_w * mult), int(base_h * mult)
-                    
-                    # Style
-                    style = st.session_state.get("image_style", "Realistic")
-                    if style == "Realistic": s_prompt = ", ultra realistic, 8k uhd, photorealistic, cinematic lighting"
-                    elif style == "Anime": s_prompt = ", anime style, studio ghibli, vibrant colors, 2d"
-                    elif style == "3D Render": s_prompt = ", 3d render, octane render, unreal engine 5"
-                    elif style == "Cyberpunk": s_prompt = ", cyberpunk, neon lights, futuristic city"
-                    elif style == "Fantasy": s_prompt = ", fantasy art, magical, dreamy, epic composition"
-                    else: s_prompt = ""
-                        
-                    final_prompt = prompt + s_prompt
-                    image_url = client_img.generate_image(final_prompt, model="flux", width=f_w, height=f_h)
-                    
-                    if image_url:
-                        st.image(image_url, caption=f"{prompt} (Style: {style})")
-                        save_message(st.session_state.current_session, "assistant", f"🎨 Image generated: {prompt}")
-                    else:
-                        st.error("Image generate nahi ho saki. Dobara koshish karein.")
+    with st.spinner("Tasveer ban rahi hai... (Thoda waqt lag sakta hai)"):
+        
+        aspect = st.session_state.get("aspect_ratio", "1:1 (Square)")
+        if "16:9" in aspect: base_w, base_h = 1920, 1080
+        elif "9:16" in aspect: base_w, base_h = 1080, 1920
+        elif "4:3" in aspect: base_w, base_h = 1440, 1080
+        elif "3:4" in aspect: base_w, base_h = 1080, 1440
+        else: base_w, base_h = 1024, 1024
+            
+        res = st.session_state.get("resolution", "Standard (1080p)")
+        mult = 2 if "4K" in res else 1.5 if "2K" in res else 1
+        f_w, f_h = int(base_w * mult), int(base_h * mult)
+        
+        style = st.session_state.get("image_style", "Realistic")
+        if style == "Realistic": s_prompt = ", ultra realistic, 8k uhd, photorealistic, cinematic lighting"
+        elif style == "Anime": s_prompt = ", anime style, studio ghibli, vibrant colors, 2d"
+        elif style == "3D Render": s_prompt = ", 3d render, octane render, unreal engine 5"
+        elif style == "Cyberpunk": s_prompt = ", cyberpunk, neon lights, futuristic city"
+        elif style == "Fantasy": s_prompt = ", fantasy art, magical, dreamy, epic composition"
+        else: s_prompt = ""
+            
+        final_prompt = prompt + s_prompt
+        
+        # Yahan direct URL bana rahe hain, koi library use nahi ho rahi
+        encoded_prompt = urllib.parse.quote(final_prompt)
+        image_url = f"https://image.pollinations.ai/prompt/{encoded_prompt}?model=flux&width={f_w}&height={f_h}&nologo=true"
+        
+        st.image(image_url, caption=f"{prompt} (Style: {style})")
+        save_message(st.session_state.current_session, "assistant", f"🎨 Image generated: {prompt}")
 
             # ---------------- TEXT / PDF CHAT (Multi-Model Fallback) ----------------
             else:
