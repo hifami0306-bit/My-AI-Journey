@@ -7,3 +7,4 @@ langchain_google_genai
 langchain_community
 faiss_cpu
 langchain_text_splitters
+pollinations
