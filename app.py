@@ -1,14 +1,16 @@
-import streamlit as st # type: ignore
+import streamlit as st
 from google import genai
-import speech_recognition as sr # type: ignore
+import speech_recognition as sr
 import sqlite3
-import pypdf # type: ignore
+import pypdf
 import os
 import uuid
 import io
-from langchain_google_genai import GoogleGenerativeAIEmbeddings # type: ignore
-from langchain_community.vectorstores import FAISS # type: ignore
-from langchain_text_splitters import RecursiveCharacterTextSplitter # type: ignore
+import requests
+from pollinations import Pollinations
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
+from langchain_community.vectorstores import FAISS
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 DB_NAME = 'chat_history_v2.db'
 
@@ -74,26 +76,28 @@ if "current_session" not in st.session_state:
 
 # --- SIDEBAR ---
 with st.sidebar:
-    if os.path.exists("talha.jpg"):
-        st.image("talha.jpg", width=150)
+    if os.path.exists("talha.jpg.jpeg"):
+        st.image("talha.jpg.jpeg", width=150)
     elif os.path.exists("talha.jpg"):
         st.image("talha.jpg", width=150)
         
     st.title("Muhammad Talha")
     st.write("---")
     
-    # NAYA FEATURE: Image Generation Mode
     st.subheader("🎨 AI Mode")
     image_mode = st.toggle("Image Generation ON karein")
     
     st.write("---")
-    
-    # New Chat Button
     if st.button("➕ New Chat", use_container_width=True):
         st.session_state.current_session = create_new_session()
         if "vectorstore" in st.session_state:
             del st.session_state.vectorstore
         st.rerun()
+        if image_mode:
+    st.subheader("🖼️ Image Settings")
+    st.selectbox("Aspect Ratio", ["1:1 (Square)", "16:9 (Landscape)", "9:16 (Portrait)", "4:3 (Classic)", "3:4 (Vertical)"], key="aspect_ratio")
+    st.selectbox("Resolution", ["Standard (1080p)", "2K (High Res)", "4K (Ultra HD)"], key="resolution")
+    st.selectbox("Style", ["Realistic", "Anime", "3D Render", "Cyberpunk", "Fantasy"], key="image_style")
         
     st.subheader("🕰️ Chat History")
     all_sessions = get_all_sessions()
@@ -112,14 +116,13 @@ with st.sidebar:
     st.subheader("🎤 Voice Input")
     audio_value = st.audio_input("Record karein", key="voice_recorder")
 
-# API Key
 API_KEY = st.secrets["API_KEY"]
 os.environ["GOOGLE_API_KEY"] = API_KEY
 
 # --- MAIN SCREEN ---
-st.title("🤖 Mera Advanced AI Chatbot")
+st.title("🤖 My Advanced AI Chatbot")
 
-# PDF PROCESSING (RAG)
+# PDF PROCESSING
 if uploaded_file is not None and not image_mode:
     if "current_pdf_name" not in st.session_state or st.session_state.current_pdf_name != uploaded_file.name:
         st.session_state.current_pdf_name = uploaded_file.name
@@ -152,7 +155,7 @@ for message in messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
 
-# Voice Input Logic
+# Voice Input
 prompt = None
 if audio_value:
     r = sr.Recognizer()
@@ -166,7 +169,7 @@ if audio_value:
         except Exception:
             st.error("Awaaz samajh nahi aayi.")
 
-# Text Input Logic
+# Text Input
 text_prompt = st.chat_input("Apna sawal likhein ya Image ka prompt dein...")
 if text_prompt:
     prompt = text_prompt
@@ -183,60 +186,105 @@ if prompt:
 
     with st.chat_message("assistant"):
         try:
-            client = genai.Client(api_key=API_KEY)
-            
-            # AGAR IMAGE MODE ON HAI
+            # ================= IMAGE GENERATION (Pollinations - Unlimited) =================
             if image_mode:
-                with st.spinner("Tasveer ban rahi hai... (Thoda waqt lagega)"):
-                    response = client.models.generate_images(
-                        model='imagen-3.0-generate-001',
-                        prompt=prompt,
-                        config=genai.types.GenerateImagesConfig(
-                            number_of_images=1,
-                            output_mime_type="image/jpeg",
-                        )
-                    )
-                    
-                    if response.generated_images:
-                        image_bytes = response.generated_images[0].image.image_bytes
-                        st.image(image_bytes, caption=prompt)
-                        save_message(st.session_state.current_session, "assistant", f"🎨 Image generated for: {prompt}")
-                    else:
-                        st.error("Image generate nahi ho saki. Prompt change karein.")
+    with st.spinner("Tasveer ban rahi hai... (Resolution ke hisaab se waqt lag sakta hai)"):
+        client_img = Pollinations()
+        
+        # 1. Aspect Ratio ke hisaab se Width aur Height set karein
+        aspect_ratio = st.session_state.get("aspect_ratio", "1:1 (Square)")
+        if "16:9" in aspect_ratio:
+            base_width, base_height = 1920, 1080
+        elif "9:16" in aspect_ratio:
+            base_width, base_height = 1080, 1920
+        elif "4:3" in aspect_ratio:
+            base_width, base_height = 1440, 1080
+        elif "3:4" in aspect_ratio:
+            base_width, base_height = 1080, 1440
+        else:
+            base_width, base_height = 1024, 1024 # Square
             
-            # AGAR NORMAL CHAT MODE HAI
-            elif "vectorstore" in st.session_state:
-                docs = st.session_state.vectorstore.similarity_search(prompt, k=3)
-                context = "\n\n".join([doc.page_content for doc in docs])
-                final_prompt = f"Document Context:\n{context}\n\nUser Question: {prompt}"
-                
-                response = client.models.generate_content_stream(
-                    model="gemini-2.0-flash", contents=final_prompt
-                )
-                
-                def generate_chunks():
-                    for chunk in response:
-                        if chunk.text:
-                            yield chunk.text
-                
-                full_response = st.write_stream(generate_chunks())
-                save_message(st.session_state.current_session, "assistant", full_response)
+        # 2. Resolution (Quality) ke hisaab se multiply karein
+        resolution = st.session_state.get("resolution", "Standard (1080p)")
+        if "4K" in resolution:
+            multiplier = 2
+        elif "2K" in resolution:
+            multiplier = 1.5
+        else:
+            multiplier = 1
             
+        final_width = int(base_width * multiplier)
+        final_height = int(base_height * multiplier)
+        
+        # 3. Style ke hisaab se prompt mein keywords add karein
+        style = st.session_state.get("image_style", "Realistic")
+        style_prompt = ""
+        if style == "Realistic":
+            style_prompt = ", ultra realistic, 8k uhd, photorealistic, sharp focus, highly detailed, cinematic lighting"
+        elif style == "Anime":
+            style_prompt = ", anime style, studio ghibli, vibrant colors, 2d illustration"
+        elif style == "3D Render":
+            style_prompt = ", 3d render, octane render, unreal engine 5, volumetric lighting"
+        elif style == "Cyberpunk":
+            style_prompt = ", cyberpunk, neon lights, futuristic city, highly detailed"
+        elif style == "Fantasy":
+            style_prompt = ", fantasy art, magical, dreamy, epic composition, highly detailed"
+            
+        final_prompt = prompt + style_prompt
+        
+        # 4. Image Generate Karein
+        image_url = client_img.generate_image(
+            final_prompt, 
+            model="flux", 
+            width=final_width, 
+            height=final_height
+        )
+        
+        if image_url:
+            st.image(image_url, caption=f"{prompt} (Style: {style}, Size: {final_width}x{final_height})")
+            save_message(st.session_state.current_session, "assistant", f"🎨 Image generated for: {prompt}")
+        else:
+            st.error("Image generate nahi ho saki. Thodi der baad try karein.")
+            # ================= TEXT CHAT (Multi-Model Fallback) =================
             else:
-                history = load_messages(st.session_state.current_session)
-                gemini_history = [{"role": "user" if m["role"]=="user" else "model", "parts": [{"text": m["content"]}]} for m in history]
+                client = genai.Client(api_key=API_KEY)
                 
-                response = client.models.generate_content_stream(
-                    model="gemini-2.0-flash", contents=gemini_history
-                )
+                # Models ki list (Agar pehla busy ho to doosra)
+                models_to_try = ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro"]
                 
-                def generate_chunks():
-                    for chunk in response:
-                        if chunk.text:
-                            yield chunk.text
-                
-                full_response = st.write_stream(generate_chunks())
-                save_message(st.session_state.current_session, "assistant", full_response)
+                response = None
+                last_error = None
+
+                if "vectorstore" in st.session_state:
+                    docs = st.session_state.vectorstore.similarity_search(prompt, k=3)
+                    context = "\n\n".join([doc.page_content for doc in docs])
+                    final_prompt = f"Document Context:\n{context}\n\nUser Question: {prompt}"
+                    contents = final_prompt
+                else:
+                    history = load_messages(st.session_state.current_session)
+                    contents = [{"role": "user" if m["role"]=="user" else "model", "parts": [{"text": m["content"]}]} for m in history]
+
+                # Har model ko try karein
+                for model_name in models_to_try:
+                    try:
+                        response = client.models.generate_content_stream(
+                            model=model_name, contents=contents
+                        )
+                        break # Jawab mil gaya, loop se bahar
+                    except Exception as e:
+                        last_error = e
+                        continue # Agla model try karein
+
+                if response:
+                    def generate_chunks():
+                        for chunk in response:
+                            if chunk.text:
+                                yield chunk.text
+                    
+                    full_response = st.write_stream(generate_chunks())
+                    save_message(st.session_state.current_session, "assistant", full_response)
+                else:
+                    st.error(f"Saare models busy hain. Thodi der baad try karein. Error: {last_error}")
                     
         except Exception as e:
             st.error(f"Error aya: {e}")
