@@ -1,0 +1,15 @@
+streamlit
+google_genai
+SpeechRecognition
+pypdf
+langchain
+langchain_google_genai
+langchain_community
+faiss_cpu
+langchain_text_splitters
+requests
+pillow
+pytesseract
+pdf2image
+
+
