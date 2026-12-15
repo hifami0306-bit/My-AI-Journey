@@ -1,12 +1,12 @@
-import streamlit as st
+import streamlit as st # type: ignore
 from google import genai
-import speech_recognition as sr
+import speech_recognition as sr # type: ignore
 import sqlite3
-import pypdf
+import pypdf # type: ignore
 import os
 import uuid
 import urllib.parse
-import requests
+import requests # type: ignore
 import io
 import time
 import tempfile
@@ -14,9 +14,9 @@ import platform
 import pytesseract
 from PIL import Image
 from pdf2image import convert_from_path
-from langchain_google_genai import GoogleGenerativeAIEmbeddings
-from langchain_community.vectorstores import FAISS
-from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_google_genai import GoogleGenerativeAIEmbeddings # type: ignore
+from langchain_community.vectorstores import FAISS # type: ignore
+from langchain_text_splitters import RecursiveCharacterTextSplitter # type: ignore
 
 # ==========================================
 # TESSERACT SETUP (Windows + Cloud)
@@ -118,7 +118,7 @@ with st.sidebar:
     
     if is_admin:
         st.success("Admin Mode ON 🟢")
-        st.subheader("📄 PDF Upload Karein")
+        st.subheader("📄  PDF Upload Karein")
         uploaded_file = st.file_uploader("PDF yahan dalein", type=["pdf"], key="pdf_uploader")
         
         if st.button("Clear Chat 🗑️", use_container_width=True):
@@ -196,12 +196,20 @@ if uploaded_file is not None and not image_mode:
                     if extracted:
                         text += extracted + "\n"
 
+                # Agar text nahi mila (scanned PDF), to PyMuPDF se image banayein
                 if len(text.strip()) < 50:
                     st.info("Yeh scanned PDF lag rahi hai. Photo se text nikala ja raha hai...")
-                    images = convert_from_path(tmp_file_path)
-                    for img in images:
+                    
+                    doc = fitz.open(tmp_file_path)
+                    for page_num in range(len(doc)):
+                        page = doc.load_page(page_num)
+                        pix = page.get_pixmap(dpi=200) # Image quality
+                        img = Image.open(io.BytesIO(pix.tobytes("png")))
+                        
+                        # Tesseract se image ka text nikalein
                         page_text = pytesseract.image_to_string(img, lang='eng+urd')
                         text += page_text + "\n"
+                    doc.close()
 
                 if len(text.strip()) < 50:
                     st.error("⚠️ Is PDF se koi text nahi mila.")
