@@ -13,7 +13,6 @@ import tempfile
 import platform
 import numpy as np
 import fitz
-import easyocr
 from PIL import Image
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_community.vectorstores import FAISS
