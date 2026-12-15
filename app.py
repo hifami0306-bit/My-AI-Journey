@@ -13,6 +13,7 @@ import tempfile
 import numpy as np
 import fitz
 from PIL import Image
+from gtts import gTTS
 from langchain_google_genai import GoogleGenerativeAIEmbeddings
 from langchain_community.vectorstores import FAISS
 from langchain_text_splitters import RecursiveCharacterTextSplitter
@@ -20,7 +21,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 # ==========================================
 # DATABASE SETUP
 # ==========================================
-DB_NAME = 'chat_history_v9.db'
+DB_NAME = 'chat_history_v10.db'
 
 def init_db():
     conn = sqlite3.connect(DB_NAME)
@@ -162,7 +163,7 @@ os.environ["GOOGLE_API_KEY"] = API_KEY
 # ==========================================
 # MAIN SCREEN
 # ==========================================
-st.title("🤖 My Advanced AI Chatbot")
+st.title("🤖 MY Advanced AI Chatbot")
 
 # ==========================================
 # FILE PROCESSING (Multiple PDF/Photo via Gemini Vision)
@@ -355,6 +356,21 @@ if prompt:
                     
                     full_response = st.write_stream(generate_chunks())
                     save_message(st.session_state.current_session, "assistant", full_response)
+                    
+                    # ================= NAYA: VOICE OUTPUT (gTTS) =================
+                    try:
+                        # Check karein ke jawab Urdu mein hai ya English mein
+                        if any('\u0600' <= c <= '\u06FF' for c in full_response):
+                            tts = gTTS(text=full_response, lang='ur', slow=False)
+                        else:
+                            tts = gTTS(text=full_response, lang='en', slow=False)
+                        
+                        audio_bytes = io.BytesIO()
+                        tts.write_to_fp(audio_bytes)
+                        audio_bytes.seek(0)
+                        st.audio(audio_bytes, format='audio/mp3')
+                    except Exception as e:
+                        st.warning(f"Awaaz mein badalne mein masla: {e}")
                 else:
                     st.error(f"AI server abhi bohat busy hai. Thodi der baad try karein. (Error: {last_error})")
                     
