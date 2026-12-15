@@ -10,7 +10,6 @@ import requests
 import io
 import time
 import tempfile
-import platform
 import numpy as np
 import fitz
 from PIL import Image
@@ -21,7 +20,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 # ==========================================
 # DATABASE SETUP
 # ==========================================
-DB_NAME = 'chat_history_v7.db'
+DB_NAME = 'chat_history_v8.db'
 
 def init_db():
     conn = sqlite3.connect(DB_NAME)
@@ -109,8 +108,8 @@ with st.sidebar:
     
     if is_admin:
         st.success("Admin Mode ON 🟢")
-        st.subheader("📄 PDF Upload Karein")
-        uploaded_file = st.file_uploader("PDF yahan dalein", type=["pdf"], key="pdf_uploader")
+        st.subheader("📄 PDF ya Photo Upload Karein")
+        uploaded_file = st.file_uploader("PDF ya Photo yahan dalein", type=["pdf", "jpg", "jpeg", "png"], key="pdf_uploader")
         
         if st.button("Clear Chat 🗑️", use_container_width=True):
             clear_messages()
@@ -119,7 +118,7 @@ with st.sidebar:
             st.rerun()
     else:
         uploaded_file = None
-        st.info("Customer Mode: PDF upload ke liye Admin Login karein.")
+        st.info("Customer Mode: File upload ke liye Admin Login karein.")
 
     st.write("---")
     
@@ -161,7 +160,7 @@ os.environ["GOOGLE_API_KEY"] = API_KEY
 st.title("🤖 My Advanced AI Chatbot")
 
 # ==========================================
-# PDF PROCESSING (Text + EasyOCR)
+# FILE PROCESSING (PDF + Direct Photo via Gemini Vision)
 # ==========================================
 if uploaded_file is not None and not image_mode:
     if "current_pdf_name" not in st.session_state or st.session_state.current_pdf_name != uploaded_file.name:
@@ -169,51 +168,53 @@ if uploaded_file is not None and not image_mode:
         if "vectorstore" in st.session_state:
             del st.session_state.vectorstore
             
-        with st.spinner("PDF process ho rahi hai..."):
+        with st.spinner("File process ho rahi hai..."):
             try:
-                with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp_file:
-                    tmp_file.write(uploaded_file.getvalue())
-                    tmp_file_path = tmp_file.name
-
                 text = ""
-                doc = fitz.open(tmp_file_path)
                 client = genai.Client(api_key=API_KEY)
 
-                for page_num in range(len(doc)):
-                    page = doc.load_page(page_num)
-                    
-                    # 1. Pehle normal text nikalne ki koshish karein
-                    page_text = page.get_text()
-                    
-                    # 2. Agar text nahi mila (photo wali PDF), to Gemini Vision use karein
-                    if len(page_text.strip()) < 50:
-                        pix = page.get_pixmap(dpi=150)
-                        img = Image.open(io.BytesIO(pix.tobytes("png")))
-                        
-                        # Gemini ko photo bhej kar text nikalwayein
-                        response = client.models.generate_content(
-                            model="gemini-3.8-flash",
-                            contents=[
-                                "Is tasveer mein jo likha hai, usay exactly text mein badal kar do. Sirf text do, koi extra baat nahi.",
-                                img
-                            ]
-                        )
-                        page_text = response.text
+                # AGAR PDF HAI
+                if uploaded_file.type == "application/pdf":
+                    with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp_file:
+                        tmp_file.write(uploaded_file.getvalue())
+                        tmp_file_path = tmp_file.name
 
-                    text += page_text + "\n"
-                doc.close()
+                    doc = fitz.open(tmp_file_path)
+                    for page_num in range(len(doc)):
+                        page = doc.load_page(page_num)
+                        page_text = page.get_text()
+                        
+                        if len(page_text.strip()) < 50:
+                            pix = page.get_pixmap(dpi=150)
+                            img = Image.open(io.BytesIO(pix.tobytes("png")))
+                            response = client.models.generate_content(
+                                model="gemini-3.8-flash",
+                                contents=["Is tasveer mein jo likha hai, usay text mein badal do. Sirf text do.", img]
+                            )
+                            page_text = response.text
+                        text += page_text + "\n"
+                    doc.close()
+
+                # AGAR DIRECT PHOTO HAI (JPG/PNG)
+                else:
+                    img = Image.open(uploaded_file)
+                    response = client.models.generate_content(
+                        model="gemini-3.8-flash",
+                        contents=["Is tasveer mein jo likha hai, usay text mein badal do. Sirf text do.", img]
+                    )
+                    text = response.text
 
                 if len(text.strip()) < 50:
-                    st.error("⚠️ Is PDF se koi text nahi mila.")
+                    st.error("⚠️ Is file se koi text nahi mila.")
                 else:
                     text_splitter = RecursiveCharacterTextSplitter(chunk_size=10000, chunk_overlap=1000)
                     chunks = text_splitter.split_text(text)
                     embeddings = GoogleGenerativeAIEmbeddings(model="models/gemini-embedding-001")
                     vectorstore = FAISS.from_texts(chunks, embedding=embeddings)
                     st.session_state.vectorstore = vectorstore
-                    st.success("PDF tayyar hai! Ab sawal poochhein.")
+                    st.success("File tayyar hai! Ab sawal poochhein.")
             except Exception as e:
-                st.error(f"PDF process error: {e}")
+                st.error(f"Process error: {e}")
 
 # Chat Display
 messages = load_messages(st.session_state.current_session)
@@ -301,11 +302,12 @@ if prompt:
                     if not image_loaded:
                         st.error("Image service busy hai. Thodi der baad try karein.")
 
-            # ================= TEXT / PDF CHAT =================
+            # ================= TEXT / PDF / PHOTO CHAT =================
             else:
                 client = genai.Client(api_key=API_KEY)
                 
-                models_to_try = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash", "gemini-1.5-flash"]
+                # gemini-2.0-flash HATA DIYA, ab 3.8 aur 2.5 use honge
+                models_to_try = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash-lite"]
                 response = None
                 last_error = None
 
