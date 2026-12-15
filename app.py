@@ -13,18 +13,14 @@ import tempfile
 import platform
 import pytesseract
 from PIL import Image
-import fitz
+import fitz # type: ignore
+import easyocr  # type: ignore
 from langchain_google_genai import GoogleGenerativeAIEmbeddings # type: ignore
 from langchain_community.vectorstores import FAISS # type: ignore
 from langchain_text_splitters import RecursiveCharacterTextSplitter # type: ignore
 
-# ==========================================
-# TESSERACT SETUP (Windows + Cloud)
-# ==========================================
-if platform.system() == "Windows":
-    pytesseract.pytesseract.tesseract_cmd = r'C:\Program Files\Tesseract-OCR\tesseract.exe'
-else:
-    pytesseract.pytesseract.tesseract_cmd = '/usr/bin/tesseract'
+reader = easyocr.Reader(['en',ur'])
+ page_text =" " .join(reader.readtext(img,detail=0))                        
 
 # ==========================================
 # DATABASE SETUP
@@ -200,7 +196,7 @@ if uploaded_file is not None and not image_mode:
                 if len(text.strip()) < 50:
                     st.info("Yeh scanned PDF lag rahi hai. Photo se text nikala ja raha hai...")
                     
-                    doc = fitz.open(tmp_file_path)
+                    doc = fitz.open(tmp_file_path) # type: ignore
                     for page_num in range(len(doc)):
                         page = doc.load_page(page_num)
                         pix = page.get_pixmap(dpi=200) # Image quality
