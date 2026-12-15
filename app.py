@@ -105,12 +105,12 @@ with st.sidebar:
     st.write("---")
     
     st.subheader("🔐 Admin Login")
-    admin_password = st.text_input("Admin Password (Default: 1234)", type="password")
-    is_admin = (admin_password == "1234")
+    admin_password = st.text_input("Admin Password ", type="password")
+    is_admin = (admin_password == "1134")
     
     if is_admin:
         st.success("Admin Mode ON 🟢")
-        st.subheader("📄 Bari PDF Upload Karein")
+        st.subheader("📄 PDF Upload Karein")
         uploaded_file = st.file_uploader("PDF yahan dalein", type=["pdf"], key="pdf_uploader")
         
         if st.button("Clear Chat 🗑️", use_container_width=True):
@@ -159,7 +159,7 @@ os.environ["GOOGLE_API_KEY"] = API_KEY
 # ==========================================
 # MAIN SCREEN
 # ==========================================
-st.title("🤖 Mera Advanced AI Chatbot")
+st.title("🤖 My Advanced AI Chatbot")
 
 # ==========================================
 # PDF PROCESSING (Text + EasyOCR)
@@ -177,28 +177,32 @@ if uploaded_file is not None and not image_mode:
                     tmp_file_path = tmp_file.name
 
                 text = ""
-                pdf_reader = pypdf.PdfReader(tmp_file_path)
-                for page in pdf_reader.pages:
-                    extracted = page.extract_text()
-                    if extracted:
-                        text += extracted + "\n"
+                doc = fitz.open(tmp_file_path)
+                client = genai.Client(api_key=API_KEY)
 
-                if len(text.strip()) < 50:
-                    st.info("Yeh scanned PDF lag rahi hai. Photo se text nikala ja raha hai...")
+                for page_num in range(len(doc)):
+                    page = doc.load_page(page_num)
                     
-                    reader = easyocr.Reader(['en', 'ur'], gpu=False)
+                    # 1. Pehle normal text nikalne ki koshish karein
+                    page_text = page.get_text()
                     
-                    doc = fitz.open(tmp_file_path)
-                    for page_num in range(len(doc)):
-                        page = doc.load_page(page_num)
-                        pix = page.get_pixmap(dpi=200)
-                        
+                    # 2. Agar text nahi mila (photo wali PDF), to Gemini Vision use karein
+                    if len(page_text.strip()) < 50:
+                        pix = page.get_pixmap(dpi=150)
                         img = Image.open(io.BytesIO(pix.tobytes("png")))
-                        img_np = np.array(img)
                         
-                        page_text = " ".join(reader.readtext(img_np, detail=0))
-                        text += page_text + "\n"
-                    doc.close()
+                        # Gemini ko photo bhej kar text nikalwayein
+                        response = client.models.generate_content(
+                            model="gemini-2.0-flash",
+                            contents=[
+                                "Is tasveer mein jo likha hai, usay exactly text mein badal kar do. Sirf text do, koi extra baat nahi.",
+                                img
+                            ]
+                        )
+                        page_text = response.text
+
+                    text += page_text + "\n"
+                doc.close()
 
                 if len(text.strip()) < 50:
                     st.error("⚠️ Is PDF se koi text nahi mila.")
