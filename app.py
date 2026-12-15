@@ -11,7 +11,6 @@ import io
 import time
 import tempfile
 import platform
-import pytesseract
 from PIL import Image
 import fitz # type: ignore
 import easyocr  # type: ignore
