@@ -10,5 +10,6 @@ langchain_text_splitters
 requests
 Pillow
 PyMuPDF
+gTTS
 
 
