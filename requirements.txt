@@ -8,8 +8,8 @@ langchain_community
 faiss_cpu
 langchain_text_splitters
 requests
-pillow
+Pillow
 pytesseract
-pdf2image
+PyMuPDF
 
 
