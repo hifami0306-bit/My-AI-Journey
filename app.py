@@ -192,7 +192,7 @@ if uploaded_file is not None and not image_mode:
                         
                         # Gemini ko photo bhej kar text nikalwayein
                         response = client.models.generate_content(
-                            model="gemini-2.0-flash",
+                            model="gemini-3.8-flash",
                             contents=[
                                 "Is tasveer mein jo likha hai, usay exactly text mein badal kar do. Sirf text do, koi extra baat nahi.",
                                 img
@@ -305,7 +305,7 @@ if prompt:
             else:
                 client = genai.Client(api_key=API_KEY)
                 
-                models_to_try = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.0-flash", "gemini-1.5-flash"]
+                models_to_try = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash", "gemini-1.5-flash"]
                 response = None
                 last_error = None
 
