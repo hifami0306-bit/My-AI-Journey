@@ -1,30 +1,28 @@
-import streamlit as st # type: ignore
+import streamlit as st
 from google import genai
-import speech_recognition as sr # type: ignore
+import speech_recognition as sr
 import sqlite3
-import pypdf # type: ignore
+import pypdf
 import os
 import uuid
 import urllib.parse
-import requests # type: ignore
+import requests
 import io
 import time
 import tempfile
 import platform
+import numpy as np
+import fitz
+import easyocr
 from PIL import Image
-import fitz # type: ignore
-import easyocr  # type: ignore
-from langchain_google_genai import GoogleGenerativeAIEmbeddings # type: ignore
-from langchain_community.vectorstores import FAISS # type: ignore
-from langchain_text_splitters import RecursiveCharacterTextSplitter # type: ignore
-
-reader = easyocr.Reader(['en', 'ur'] ,gpu=False)
-page_text =" " .join(reader.readtext(img,detail=0))                        
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
+from langchain_community.vectorstores import FAISS
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 # ==========================================
 # DATABASE SETUP
 # ==========================================
-DB_NAME = 'chat_history_v6.db'
+DB_NAME = 'chat_history_v7.db'
 
 def init_db():
     conn = sqlite3.connect(DB_NAME)
@@ -95,25 +93,24 @@ if "current_session" not in st.session_state:
         st.session_state.current_session = sessions[0][0]
 
 # ==========================================
-# SIDEBAR (Admin Login + History + Voice)
+# SIDEBAR
 # ==========================================
 with st.sidebar:
-    if os.path.exists("talha.jpg"):
-        st.image("talha.jpg", width=150)
+    if os.path.exists("talha.jpg.jpeg"):
+        st.image("talha.jpg.jpeg", width=150)
     elif os.path.exists("talha.jpg"):
         st.image("talha.jpg", width=150)
         
     st.title("Muhammad Talha")
     st.write("---")
     
-    # ADMIN LOGIN 
     st.subheader("🔐 Admin Login")
-    admin_password = st.text_input("Admin Password ", type="password")
-    is_admin = (admin_password == "1134")
+    admin_password = st.text_input("Admin Password (Default: 1234)", type="password")
+    is_admin = (admin_password == "1234")
     
     if is_admin:
         st.success("Admin Mode ON 🟢")
-        st.subheader("📄  PDF Upload Karein")
+        st.subheader("📄 Bari PDF Upload Karein")
         uploaded_file = st.file_uploader("PDF yahan dalein", type=["pdf"], key="pdf_uploader")
         
         if st.button("Clear Chat 🗑️", use_container_width=True):
@@ -127,7 +124,6 @@ with st.sidebar:
 
     st.write("---")
     
-    # IMAGE MODE
     st.subheader("🎨 AI Mode")
     image_mode = st.toggle("Image Generation ON karein")
     
@@ -137,14 +133,12 @@ with st.sidebar:
     
     st.write("---")
     
-    # NEW CHAT
     if st.button("➕ New Chat", use_container_width=True):
         st.session_state.current_session = create_new_session()
         if "vectorstore" in st.session_state:
             del st.session_state.vectorstore
         st.rerun()
         
-    # HISTORY
     st.subheader("🕰️ Chat History")
     all_sessions = get_all_sessions()
     for sess_id, title in all_sessions:
@@ -156,8 +150,6 @@ with st.sidebar:
             st.rerun()
 
     st.write("---")
-    
-    # VOICE
     st.subheader("🎤 Voice Input")
     audio_value = st.audio_input("Record karein", key="voice_recorder")
 
@@ -167,10 +159,10 @@ os.environ["GOOGLE_API_KEY"] = API_KEY
 # ==========================================
 # MAIN SCREEN
 # ==========================================
-st.title("🤖 My Advanced AI Chatbot")
+st.title("🤖 Mera Advanced AI Chatbot")
 
 # ==========================================
-# PDF PROCESSING (Text + OCR)
+# PDF PROCESSING (Text + EasyOCR)
 # ==========================================
 if uploaded_file is not None and not image_mode:
     if "current_pdf_name" not in st.session_state or st.session_state.current_pdf_name != uploaded_file.name:
@@ -191,18 +183,20 @@ if uploaded_file is not None and not image_mode:
                     if extracted:
                         text += extracted + "\n"
 
-                # Agar text nahi mila (scanned PDF), to PyMuPDF se image banayein
                 if len(text.strip()) < 50:
                     st.info("Yeh scanned PDF lag rahi hai. Photo se text nikala ja raha hai...")
                     
-                    doc = fitz.open(tmp_file_path) # type: ignore
+                    reader = easyocr.Reader(['en', 'ur'], gpu=False)
+                    
+                    doc = fitz.open(tmp_file_path)
                     for page_num in range(len(doc)):
                         page = doc.load_page(page_num)
-                        pix = page.get_pixmap(dpi=200) # Image quality
-                        img = Image.open(io.BytesIO(pix.tobytes("png")))
+                        pix = page.get_pixmap(dpi=200)
                         
-                        # Tesseract se image ka text nikalein
-                        page_text = pytesseract.image_to_string(img, lang='eng+urd')
+                        img = Image.open(io.BytesIO(pix.tobytes("png")))
+                        img_np = np.array(img)
+                        
+                        page_text = " ".join(reader.readtext(img_np, detail=0))
                         text += page_text + "\n"
                     doc.close()
 
