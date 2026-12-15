@@ -9,7 +9,6 @@ faiss_cpu
 langchain_text_splitters
 requests
 Pillow
-easyocr
 PyMuPDF
 
 
