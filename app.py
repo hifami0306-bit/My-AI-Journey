@@ -19,8 +19,8 @@ from langchain_google_genai import GoogleGenerativeAIEmbeddings # type: ignore
 from langchain_community.vectorstores import FAISS # type: ignore
 from langchain_text_splitters import RecursiveCharacterTextSplitter # type: ignore
 
-reader = easyocr.Reader(['en',ur'])
- page_text =" " .join(reader.readtext(img,detail=0))                        
+reader = easyocr.Reader(['en', 'ur'] ,gpu=False)
+page_text =" " .join(reader.readtext(img,detail=0))                        
 
 # ==========================================
 # DATABASE SETUP
