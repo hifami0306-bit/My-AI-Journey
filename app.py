@@ -13,6 +13,7 @@ import tempfile
 import platform
 import pytesseract
 from PIL import Image
+import fitz
 from pdf2image import convert_from_path
 from langchain_google_genai import GoogleGenerativeAIEmbeddings # type: ignore
 from langchain_community.vectorstores import FAISS # type: ignore
