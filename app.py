@@ -213,7 +213,7 @@ st.markdown(f'''
     {img_html}
     <h1 class="main-title">Talha AI</h1>
 </div>
-<p class="sub-title">Students aur Business aur each and everything ke liye AI-powered assistant</p>
+<p class="sub-title">Your Intelligent AI Assistant for Education, Business & Beyond</p>
 ''', unsafe_allow_html=True)
 
 # ==========================================
